@@ -734,6 +734,7 @@ body.photo #hud,body.photo #bname,body.photo #xhair,body.photo #joy{display:none
         <div class="tg"><span>きせつの イベント<br><span class="note">じどう＝カレンダーに あわせて かわるよ</span></span><div class="seg" data-set="evMode" data-num="1"><button data-v="0">じどう</button><button data-v="1">ハロウィン</button><button data-v="2">クリスマス</button><button data-v="3">おしょうがつ</button><button data-v="4">なつまつり</button><button data-v="5">おはなみ</button><button data-v="9">なし</button></div></div>
         <div class="tg"><span>よるの はなびたいかい</span><div class="seg" data-set="fw" data-num="1"><button data-v="1">まいばん</button><button data-v="0">イベントの とき</button><button data-v="2">なし</button></div></div>
         <div class="tg"><span>ゾンビが出る</span><div class="seg" data-set="zmode" data-num="1"><button data-v="0">出ない</button><button data-v="1">よるだけ</button><button data-v="2">いつでも</button></div></div>
+        <div class="tg"><span>ボスの つよさ<br><span class="note">キャラや そうびが つよいほど ボスも つよくなるよ</span></span><div class="seg" data-set="bossLv" data-num="1"><button data-v="0">やさしい</button><button data-v="1">ふつう</button><button data-v="2">つよい</button><button data-v="3">げきつよ</button></div></div>
         <div class="tg"><span>ゾンビのつよさ</span><div class="seg" data-set="hard" data-num="1"><button data-v="0">やさしい</button><button data-v="1">ふつう</button><button data-v="2">つよい</button></div></div>
         <div class="tg"><span>ゾンビの 出る数</span><div class="seg" data-set="zombieDen" data-num="1"><button data-v="0.5">すくない</button><button data-v="1">ふつう</button><button data-v="2">おおい</button><button data-v="3">すごく</button></div></div>
         <div class="tg"><span>のらの動物の 数<br><span class="note">まわりに 出てくる 動物（なかよくなれる）</span></span><div class="seg" data-set="animalDen" data-num="1"><button data-v="0">なし</button><button data-v="1">すくない</button><button data-v="2">ふつう</button><button data-v="3">おおい</button></div></div>
@@ -1108,7 +1109,7 @@ if(!save.dragon) save.dragon={hearts:0,friend:false};
 const isNewPlayer=!save.inv;
 if(isNewPlayer){ save.inv={[SW_W]:1,[APPLE]:3,[PLANK]:16,[LOG]:4,[GLASS]:8,[W_FIRE]:1,[SHARD]:4,[BOUNCE]:4}; save.v3=true; }
 let worldNotice=false;
-let worldNotice12=false, worldNotice13=false, worldNotice15=false, worldNotice16=false; let buildGift=false, worldNotice4=false, worldNotice5=false, worldNotice6=false, worldNotice7=false, worldNotice8=false, worldNotice9=false, worldNotice10=false, worldNotice11=false;
+let worldNotice12=false, worldNotice13=false, worldNotice15=false, worldNotice16=false, worldNotice17=false; let buildGift=false, worldNotice4=false, worldNotice5=false, worldNotice6=false, worldNotice7=false, worldNotice8=false, worldNotice9=false, worldNotice10=false, worldNotice11=false;
 if((save.worldV||1)<3){ if(!isNewPlayer){ worldNotice=true; buildGift=true; } save.worldV=3; save.edits={}; save.warps=[]; save.chest=null;
   (save.babies||[]).forEach((b,i)=>{ b.x=68+(i%8); b.z=84+Math.floor(i/8); }); }
 if(save.worldV===3){ if(!isNewPlayer) worldNotice4=true; const sh2=k=>{ const q=k.split(',').map(Number); return (q[0]+208)+','+q[1]+','+(q[2]+208); };
@@ -1126,6 +1127,7 @@ if(save.worldV===12){ worldNotice13=true; save.worldV=13; }
 if(save.worldV===13){ worldNotice13=true; save.worldV=14; }
 if(save.worldV===14){ if(!isNewPlayer) worldNotice15=true; save.worldV=15; }
 if(save.worldV===15){ worldNotice16=true; save.worldV=16; }
+if(save.worldV===16){ if(!isNewPlayer) worldNotice17=true; save.worldV=17; }
 if(!save.gotRod){ save.gotRod=1; save.inv=save.inv||{}; save.inv[114]=(save.inv[114]||0)+1; }
 if(save.zmode===undefined) save.zmode=save.zombies===false?0:2;
 if(save.bosses===undefined) save.bosses=true;
@@ -2788,8 +2790,11 @@ function moveY(amt){ const old=pl.y; pl.y+=amt; if(!collides()) return;
     pl.onGround=true; } else pl.y=old;
   pl.vy=0; }
 function flyingNow(){ return riding===dragon||(riding&&RIDE[riding.type]&&RIDE[riding.type].fly)||(pl.flying&&!riding); }
+const BOSS_LV=[.75,1,1.5,2.2], BOSS_DMG=[.8,1,1.25,1.5];
+const bossLvI=()=>save.bossLv==null?1:save.bossLv|0;
+const bossHPMul=()=>1.5*BOSS_LV[bossLvI()]*Math.pow(Math.max(1,EQUIP_BONUS().atk*((ABIL[save.heroColor|0]||{}).atk||1)*(have(AETH)?1.3:1)),.8);
 const eHP=()=>[.6,1,1.5][save.hard|0]*(1+.015*((save.plv||1)-1)), ePow=()=>[.6,1.3,1.8][save.hard|0]*(1+.006*((save.plv||1)-1));
-function damage(n,sx,sz){ if(inArena(pl.x,pl.y,pl.z)) n=Math.max(1,Math.round(n*.35));
+function damage(n,sx,sz){ if(zombies.some(z=>z.boss&&Math.hypot(z.x-pl.x,z.z-pl.z)<80)) n*=1.3*BOSS_DMG[bossLvI()]; if(inArena(pl.x,pl.y,pl.z)) n=Math.max(1,Math.round(n*.45));
   if(dead) return; if(mpBossTarget){ const c=MP.conns.get(mpBossTarget); if(c) safeSend(c,{t:'bdmg',n}); return; } n=n*ePow(); if(pl.shieldT>0){ spawnBits(pl.x,pl.y+1.2,pl.z,[127,232,255],8,1.2); return; } n=Math.max(1,Math.round(n*(abil().def||1)*(fortGuns.barrier&&inFort(pl.x,pl.z)?.5:1))); save.hp=Math.max(0,save.hp-n); pl.hurtT=0; pl.regenT=0;
   const dx=pl.x-sx,dz=pl.z-sz,L=Math.hypot(dx,dz)||1; pl.kx=dx/L*7; pl.kz=dz/L*7; if(!flyingNow()) pl.vy=Math.max(pl.vy,4.5);
   const h=$('hurt'); h.classList.add('on'); setTimeout(()=>h.classList.remove('on'),60); updateHearts(); persist();
@@ -3251,14 +3256,14 @@ function updateBeast(b,dt,time){ const T=BOSS[b.boss], C=BEAST[b.boss], dx=pl.x-
   const face=(tx,tz,k)=>{ b.trot=Math.atan2(tx,tz); let d=b.trot-b.rot; d=Math.atan2(Math.sin(d),Math.cos(d)); b.rot+=d*Math.min(1,dt*k); };
   if(fr){ }
   else if(b.st==='chase'){ face(dx,dz,6); if(dp>T.reach*.8){ const nx=b.x+Math.sin(b.rot)*spd*dt, nz=b.z+Math.cos(b.rot)*spd*dt; if(!(inFort(nx,nz)&&!inFort(b.x,b.z))){ b.x=nx; b.z=nz; moving=true; } }
-    if(dp<T.reach+1&&Math.abs(pl.y-b.y)<5&&b.cool<=0&&!dead){ b.cool=ph2?1.25:1.7; b.slam=.3; damage(C.dmg,b.x,b.z); shake(.35,.3); spawnBits(pl.x,pl.y+1,pl.z,b.boss==='volt'?[194,124,255]:[255,150,60],12,1.6); }
+    if(dp<T.reach+1&&Math.abs(pl.y-b.y)<5&&b.cool<=0&&!dead){ b.cool=ph2?1.05:1.4; b.slam=.3; damage(C.dmg,b.x,b.z); shake(.35,.3); spawnBits(pl.x,pl.y+1,pl.z,b.boss==='volt'?[194,124,255]:[255,150,60],12,1.6); }
     if(b.t2<=0&&!dead){ const r=Math.random(); if(dp>9&&r<.45){ b.st='wind'; b.tt=.5; b.dashDir=Math.atan2(dx,dz); } else { b.st='cast'; b.tt=b.boss==='volt'?.9:.7; if(!b.warned){ b.warned=1; toast(C.warn||(b.boss==='volt'?'ヴォルトリンクスが プラズマを ためている！ よけて！':'キツナリの しっぽに ほのおが あつまる…！'),2200); } } } }
   else if(b.st==='wind'){ b.tt-=dt; face(dx,dz,10); b.dashDir=b.rot; if(Math.random()<dt*20) spawnBits(b.x,b.y+.5,b.z,[200,200,210],2,1); if(b.tt<=0){ b.st='dash'; b.tt=.6; b.hitD=0; } }
   else if(b.st==='dash'){ b.tt-=dt; const sp2=(ph2?36:30); b.x+=Math.sin(b.dashDir)*sp2*dt; b.z+=Math.cos(b.dashDir)*sp2*dt; moving=true; if(b.boss==='kitsune') b.y+=Math.sin((.6-b.tt)/.6*Math.PI)*dt*14;
     if(!b.hitD&&dp<(b.r||2.6)+1.4&&Math.abs(pl.y-b.y)<5&&!dead){ b.hitD=1; damage(C.dmg+1,b.x,b.z); shake(.5,.4); }
-    if(Math.random()<dt*30) spawnBits(b.x,b.y+1.5,b.z,b.boss==='volt'?[194,124,255]:[255,170,80],3,1.2); if(b.tt<=0){ b.st='chase'; b.t2=ph2?2.2:3.2; b.cool=.6; } }
+    if(Math.random()<dt*30) spawnBits(b.x,b.y+1.5,b.z,b.boss==='volt'?[194,124,255]:[255,170,80],3,1.2); if(b.tt<=0){ b.st='chase'; b.t2=ph2?1.7:2.6; b.cool=.6; } }
   else if(b.st==='cast'){ b.tt-=dt; face(dx,dz,8); b.flames&&b.flames.forEach(f=>f.scale.setScalar(1.4+Math.sin(time*30)*.3));
-    if(b.tt<=0){ b.st='chase'; b.t2=ph2?2.4:3.4; const hy=b.y+3.6*1.45;
+    if(b.tt<=0){ b.st='chase'; b.t2=ph2?1.8:2.7; const hy=b.y+3.6*1.45;
       if(C.cast){ C.cast(b,C,ph2); shake(.3,.4); }
       else if(b.boss==='volt'){ const from=new THREE.Vector3(b.x+Math.sin(b.rot)*4,hy,b.z+Math.cos(b.rot)*4); const n=ph2?14:10; for(let k=0;k<n;k++) setTimeout(()=>{ if(!zombies.includes(b)||dead) return; shootEnemy(from.clone(),new THREE.Vector3(pl.x+(Math.random()-.5)*2.5,pl.y+1,pl.z+(Math.random()-.5)*2.5),24,2,C.col); },k*70);
         for(let k=0;k<(ph2?4:3);k++) setTimeout(()=>{ if(!zombies.includes(b)||dead) return; const x=pl.x+(Math.random()-.5)*5, z=pl.z+(Math.random()-.5)*5; bolt(x,surface(x,z),z); if(Math.hypot(pl.x-x,pl.z-z)<2.4) damage(C.proj,x,z); },300+k*260); shake(.4,.5); }
@@ -3963,7 +3968,7 @@ function spawnBoss(type,forced,at){ if(!at&&inArena(pl.x,pl.y,pl.z)) at=arenaSpo
   if(at) spot=at;
   if(!spot){ if(forced) toast('ボスが こられる 場所が ないみたい'); return; }
   const g=new THREE.Group(), mats=[]; const mk=c=>{ const m=new THREE.MeshLambertMaterial({color:c}); mats.push(m); return m; }; const parts=T.build(g,mk);
-  const bhp=Math.round(T.hp*1.5*eHP()), b=Object.assign({boss:type,x:spot[0],y:spot[1],z:spot[2],vy:0,rot:0,trot:0,hp:bhp,max:bhp,r:T.r,cy:T.cy,cool:2,hitT:0,frozen:0,kx:0,kz:0,onGround:true,t2:4,charge:0,ang:Math.random()*6,ph:0,g,mats,legs:parts.legs||[],arms:parts.arms||[]},parts);
+  const bhp=Math.round(T.hp*1.5*eHP()*bossHPMul()), b=Object.assign({boss:type,x:spot[0],y:spot[1],z:spot[2],vy:0,rot:0,trot:0,hp:bhp,max:bhp,r:T.r,cy:T.cy,cool:2,hitT:0,frozen:0,kx:0,kz:0,onGround:true,t2:4,charge:0,ang:Math.random()*6,ph:0,g,mats,legs:parts.legs||[],arms:parts.arms||[]},parts);
   g.traverse(o=>{ o.userData.zombie=b; }); scene.add(g); zombies.push(b); dexMark(type,1);
   b.uid=++bossUid; if(type==='orochi') setupOrochi(b); if(type==='robo') setupRobo(b); if(type==='maou'||type==='daimaou'){ b.vel=new THREE.Vector3(); b.dive=0; }
   if(b.segs){ b.vel=new THREE.Vector3(); b.dive=0; b.trail=[]; const ox=Math.cos(Math.random()*6.28), oz=Math.sqrt(1-ox*ox);
@@ -5247,7 +5252,7 @@ function mpTick(dt){ if(!MP.on) return; mpBossBroadcast(dt); MP.sendT-=dt; if(MP
 function showStamp(id,i){ const txt=STAMPS[i|0]; if(!txt) return; if(id===MP.myId){ toast('あなた：'+txt); return; } const r=MP.players.get(id); if(!r) return;
   if(r.bub){ r.g.remove(r.bub); } r.bub=plainLabel(txt,'#ffd23f'); r.bub.position.y=3.1; r.bub.scale.set(2,.5,1); r.g.add(r.bub); r.bubT=3.5; toast(`${esc(r.name)}：${txt}`); }
 function sendStamp(i){ closeOv('stampov'); if(!MP.on) return; showStamp(MP.myId,i); mpSend({t:'emo',id:MP.myId,i}); }
-const ROOM_PREFIX='dbland4-', PROTO=5, GAME_VER='v49';
+const ROOM_PREFIX='dbland4-', PROTO=5, GAME_VER='v50';
 const ICE={iceServers:[{urls:['stun:stun.l.google.com:19302','stun:stun1.l.google.com:19302','stun:stun2.l.google.com:19302']},{urls:'stun:stun.cloudflare.com:3478'},{urls:['turn:eu-0.turn.peerjs.com:3478','turn:us-0.turn.peerjs.com:3478'],username:'peerjs',credential:'peerjsp'}],sdpSemantics:'unified-plan'};
 const peerOpts=()=>({config:ICE,debug:0,pingInterval:4000});
 function loadPeer(){ const srcs=['https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js','https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js'];
@@ -5492,6 +5497,7 @@ $('play').addEventListener('click',()=>{ closeOv('intro'); hud.hidden=false; pla
   const coarse=matchMedia('(pointer:coarse)').matches;
   if(!isNewPlayer&&!save.v3){ save.v3=true; [[W_FIRE,1],[W_HEAL,1],[SHARD,6],[BOUNCE,4],[WARP,2],[SEED_H,1]].forEach(p=>addItem(p[0],p[1]));
     notice({title:'アップデートの プレゼント！',lead:'まほう・ペット・たからばこ などが ふえたよ。メニューの「あそびかた」も 見てね。',items:[{icon:W_FIRE,text:'ほのおのつえ ×1'},{icon:W_HEAL,text:'かいふくのつえ ×1'},{icon:SHARD,text:'まほうのかけら ×6'},{icon:BOUNCE,text:'トランポリン ×4'},{icon:WARP,text:'ワープゲート ×2'},{icon:SEED_H,text:'おうちのタネ ×1'}]}); }
+  if(worldNotice17){ worldNotice17=false; notice({title:'ボスが パワーアップ！',lead:'ボスが もっと つよく なったよ！ キャラや そうびが つよく なるほど、ボスの たいりょくも ふえる。こうげきも いたく、はやく なった。むずかしい ときは「せってい」の「ボスの つよさ」で かえられるよ（やさしい・ふつう・つよい・げきつよ）。',items:[]}); }
   if(worldNotice16){ worldNotice16=false; notice({title:'しんかする ボスが あらわれた！',lead:'「チビりゅう ノクティ」と「てんしねこ ルミ」が とうじょう！ かわいいけれど さいきょうクラス。たおすと その ばで しんかして「やみの りゅうおう ノクティス」「せいてんの ねこりゅう ルミナス」に なる！ しんかごに かつと なかまに なってくれるよ。なかまに なったら「なかま」がめんで しんかまえ・しんかごを いつでも きりかえられる。メニューの「ボスと たたかう」から ちょうせん！',items:[],ok:'ちょうせんする！'}); }
   if(worldNotice15){ worldNotice15=false; notice({title:'ボスたいじ ようさい が できた！',lead:'スタートちかくの そらに うかぶ ようさい。ボスが くると ガトリング8だいと ミサイルとう4つが じどうで うちまくる！ ようさいの 中では ダメージが へって ハートも かいふく。メニューの「ボスたいじ ようさい（ワープ）」か、じめんの「ようさいへ ワープ」で いけるよ。',items:[{icon:GATL,text:'メガ ガトリング（ようさいで もらえる）'},{icon:MLAUNCH,text:'ミサイル ランチャー（ようさいで もらえる）'}]}); }
   if(worldNotice13){ worldNotice13=false; notice({title:'さいきょうの ボスが あらわれた！',lead:'「らいりゅう ヴォルトリンクス」と「きゅうびの きつね キツナリ」が とうじょう！ とても はやくて つよい しんわの けもの。たおすと なかまに なってくれるかも？ はじめて たおすと でんせつの ぶき「エーテリオン」も 手に入るよ。メニューの「ボスと たたかう」から ちょうせん！ あたらしい キャラ4人（クロエ・カイ・アウレリア・アストリア）は、じょうけんを クリアすると なかまに なるよ（「きせかえ」で じょうけんを 見てね）。てきを こうげきすると「ひっさつ」ゲージが たまり、てきや ボスは「そうび」を おとすよ。',items:[{icon:AETH,text:'でんせつの ぶき エーテリオン（ボスを たおすと）'}],ok:'ちょうせんする！'}); }
@@ -5655,7 +5661,7 @@ const tick=()=>new Promise(r=>setTimeout(r,16)), wait=ms=>new Promise(r=>setTime
 async function boot(){
   clearInterval(window.__fake);
   setLoad(10,'せかいの 地面を つくっています…（すこし 時間が かかるよ）'); await tick();
-  genWorld(); initSkyCastle(); initSpace(); initSea(); initAirport(); initMall(); initAngelCity(); initArena(); gfxInit(); if(!save.chars) save.chars={}; if(!save.charsV){ save.charsV=2; for(const i of [12,13,14,15]) if(save.chars[i]&&!CHAR_LOCK[i].ok()) delete save.chars[i]; if(CHARS[save.heroColor|0]&&!charOwned(save.heroColor|0)){ save.heroColor=0; rebuildHero(); } } setInterval(()=>{ if(playing&&!paused) checkChars(); },6000); gearInit(); if(!save.gotGear){ save.gotGear=1; const g0=gearMake(2,'w'); g0.k='sword'; save.gear.push(g0); save.geq.w=g0.u; } setLoad(30,'せかいの 名所を たてています…'); await tick();
+  genWorld(); initSkyCastle(); initSpace(); initSea(); initAirport(); initMall(); initAngelCity(); initArena(); gfxInit(); if(save.bossLv==null) save.bossLv=1; if(!save.chars) save.chars={}; if(!save.charsV){ save.charsV=2; for(const i of [12,13,14,15]) if(save.chars[i]&&!CHAR_LOCK[i].ok()) delete save.chars[i]; if(CHARS[save.heroColor|0]&&!charOwned(save.heroColor|0)){ save.heroColor=0; rebuildHero(); } } setInterval(()=>{ if(playing&&!paused) checkChars(); },6000); gearInit(); if(!save.gotGear){ save.gotGear=1; const g0=gearMake(2,'w'); g0.k='sword'; save.gear.push(g0); save.geq.w=g0.u; } setLoad(30,'せかいの 名所を たてています…'); await tick();
   ensureChest(); placePlayer(); computeMap(); setLoad(36,'まわりの けしきを つくっています…'); await tick();
   { const near=chunksNear(pl.x,pl.z,RAD); for(let k=0;k<near.length;k++){ const i=near[k]; if(!built.has(i)) buildChunk(i%NCX,Math.floor(i/NCX)); if(k%6===5){ setLoad(36+(k+1)/near.length*34); await tick(); } } }
   if(isNight(save.time)) fireworksT=30;
