@@ -4891,10 +4891,14 @@ function toggleDoor(x,y,z){ const [y0,y1]=doorStack(x,y,z), open=get(x,y,z)===DO
   setBlocks(list); spawnBits(x+.5,y+.5,z+.5,[154,98,50],5,.6); }
 
 let breathCool=0;
+function combatNow(){ if(performance.now()-spLastAtk<2500) return true; return zombies.some(z=>{ const d=Math.hypot(z.x-pl.x,z.z-pl.z); return z.boss?d<110:d<16; }); }
+let combatHint=false;
 function doAction(cx,cy){ if(FISHG.st==='bite'&&selId===ROD){ fishCatch(); return; }
   ndc.set(cx/innerWidth*2-1,-(cy/innerHeight)*2+1); raycaster.setFromCamera(ndc,camera); const dir=raycaster.ray.direction;
   const targets=animalMeshes.concat((MP.on&&MP.pvp)?[...MP.players.values()].flatMap(r=>{ const a=[]; r.g.traverse(o=>{ if(o.isMesh){ o.userData.remote=r.id; a.push(o); } }); return a; }):[],villMeshes,dragonMeshes,vehMeshes,rideMeshes,seiMeshes,buddyMeshes); zombies.forEach(zb=>[zb.g].concat(zb.segs||[]).forEach(G_=>G_.traverse(o=>{ if(o.isMesh) targets.push(o); })));
-  const hits=raycaster.intersectObjects(targets,false).filter(h=>!(riding&&(h.object.userData.animal===riding||h.object.userData.vehicle===riding||(riding===dragon&&h.object.userData.dragon)||(riding===seiryu&&h.object.userData.seiryu)||(riding&&h.object.userData.buddy===riding))));
+  const inCombat=combatNow(); let skipped=false;
+  const hits=raycaster.intersectObjects(targets,false).filter(h=>{ const ud=h.object.userData; if(inCombat&&(ud.buddy||ud.vehicle||ud.dragon||ud.seiryu||(ud.ride&&!String(ud.ride).startsWith('arena'))||(ud.animal&&(ud.animal.friend||RIDE[ud.animal.type])))){ skipped=true; return false; } return true; }).filter(h=>!(riding&&(h.object.userData.animal===riding||h.object.userData.vehicle===riding||(riding===dragon&&h.object.userData.dragon)||(riding===seiryu&&h.object.userData.seiryu)||(riding&&h.object.userData.buddy===riding))));
+  if(skipped&&!combatHint&&!hits.length){ combatHint=true; toast('たたかいちゅうは タップしても なかまや のりものに のらないよ<br>てきが いなくなったら のれるよ',3000); }
   const hitE=hits[0], hitB=raycastVoxel(raycaster.ray.origin,dir,7+(camMode?camDist:0)), it=ITEMS[selId];
   const ent=(hitE&&hitE.distance<12&&(!hitB||hitE.distance<hitB.t+.3))?hitE:null, u=ent?ent.object.userData:null;
   if(riding===dragon&&selId===0&&!(u&&(u.animal||u.dragon))){ if(breathCool<=0){ breathCool=.7; const from=dragonHead(); shoot('dfire',from,dir,dragon); } return; }
@@ -5383,7 +5387,7 @@ function mpTick(dt){ if(!MP.on) return; mpBossBroadcast(dt); MP.sendT-=dt; if(MP
 function showStamp(id,i){ const txt=STAMPS[i|0]; if(!txt) return; if(id===MP.myId){ toast('あなた：'+txt); return; } const r=MP.players.get(id); if(!r) return;
   if(r.bub){ r.g.remove(r.bub); } r.bub=plainLabel(txt,'#ffd23f'); r.bub.position.y=3.1; r.bub.scale.set(2,.5,1); r.g.add(r.bub); r.bubT=3.5; toast(`${esc(r.name)}：${txt}`); }
 function sendStamp(i){ closeOv('stampov'); if(!MP.on) return; showStamp(MP.myId,i); mpSend({t:'emo',id:MP.myId,i}); }
-const ROOM_PREFIX='dbland4-', PROTO=5, GAME_VER='v52';
+const ROOM_PREFIX='dbland4-', PROTO=5, GAME_VER='v53';
 const ICE={iceServers:[{urls:['stun:stun.l.google.com:19302','stun:stun1.l.google.com:19302','stun:stun2.l.google.com:19302']},{urls:'stun:stun.cloudflare.com:3478'},{urls:['turn:eu-0.turn.peerjs.com:3478','turn:us-0.turn.peerjs.com:3478'],username:'peerjs',credential:'peerjsp'}],sdpSemantics:'unified-plan'};
 const peerOpts=()=>({config:ICE,debug:0,pingInterval:4000});
 function loadPeer(){ const srcs=['https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js','https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js'];
